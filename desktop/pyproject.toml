@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=80", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "modlink-plugin-flexible-mechanical-sensor"
+version = "0.1.0"
+description = "柔性力学传感器的 ModLink Studio 驱动插件"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "modlink-studio==0.2.0",
+    "numpy>=2.3.3",
+    "pyserial>=3.5",
+]
+
+[project.entry-points."modlink.drivers"]
+flexible-mechanical-sensor = "flexible_mechanical_sensor.factory:create_driver"
+
+[dependency-groups]
+dev = [
+    "pillow>=11.2.1",
+    "pytest>=8.4.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["flexible_mechanical_sensor*"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
