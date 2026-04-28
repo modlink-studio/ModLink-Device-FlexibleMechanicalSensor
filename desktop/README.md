@@ -9,8 +9,7 @@
 - 探测符合协议的 USB 串口设备
 - 读取板端 `MLINK` 协议数据
 - 校验 banner
-- 将样本转换成 ModLink 可识别的两条 `signal` 流：
-  - `adc_raw`
+- 将样本转换成 ModLink 可识别的一条 `signal` 流：
   - `adc_uv`
 
 ## 环境管理

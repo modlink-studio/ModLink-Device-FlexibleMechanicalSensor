@@ -107,7 +107,7 @@ def test_search_skips_bluetooth_virtual_ports() -> None:
     assert results[0].extra["port"] == "COM14"
 
 
-def test_push_sample_emits_chunked_raw_and_uv_frames() -> None:
+def test_push_sample_emits_chunked_uv_frame_only() -> None:
     driver = FlexibleMechanicalSensorDriver()
     frames, _ = bind_driver(driver)
 
@@ -121,15 +121,12 @@ def test_push_sample_emits_chunked_raw_and_uv_frames() -> None:
                 )
             )
 
-    assert len(frames) == 2
-    raw_frame, uv_frame = frames
-    assert raw_frame.timestamp_ns == 123456789
-    assert raw_frame.stream_id == "flexible_mechanical_sensor.01:adc_raw"
-    assert raw_frame.data.shape == (1, 10)
-    assert str(raw_frame.data.dtype) == "float32"
-    assert raw_frame.data.tolist()[0] == [float(1000 + index) for index in range(10)]
-    assert raw_frame.seq == 0
+    assert len(frames) == 1
+    uv_frame = frames[0]
+    assert uv_frame.timestamp_ns == 123456789
     assert uv_frame.stream_id == "flexible_mechanical_sensor.01:adc_uv"
+    assert uv_frame.data.shape == (1, 10)
+    assert str(uv_frame.data.dtype) == "float32"
     assert uv_frame.data.tolist()[0] == [float(2000 + index) for index in range(10)]
     assert uv_frame.seq == 0
 

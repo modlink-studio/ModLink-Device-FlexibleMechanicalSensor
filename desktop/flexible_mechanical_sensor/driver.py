@@ -16,7 +16,6 @@ from .protocol import (
     ATTEN_DB,
     BANNER_LINE,
     BOARD_NAME,
-    RAW_SOURCE,
     SAMPLE_RATE_HZ,
     UNIT,
     BannerInfo,
@@ -28,7 +27,6 @@ from .protocol import (
 
 DEFAULT_DEVICE_ID = "flexible_mechanical_sensor.01"
 DEFAULT_DISPLAY_NAME = "柔性力学传感器 (ESP32-S3)"
-RAW_MODALITY = "adc_raw"
 UV_MODALITY = "adc_uv"
 DEFAULT_BAUDRATE = 115200
 DEFAULT_CHUNK_SIZE = 10
@@ -62,7 +60,6 @@ class FlexibleMechanicalSensorDriver(Driver):
         self._serial: serial.Serial | None = None
         self._reader_thread: threading.Thread | None = None
         self._stop_event = threading.Event()
-        self._raw_buffer: list[int] = []
         self._uv_buffer: list[int] = []
         self._seq = 0
 
@@ -76,24 +73,6 @@ class FlexibleMechanicalSensorDriver(Driver):
 
     def descriptors(self) -> list[StreamDescriptor]:
         return [
-            StreamDescriptor(
-                device_id=self.device_id,
-                modality=RAW_MODALITY,
-                payload_type="signal",
-                nominal_sample_rate_hz=SAMPLE_RATE_HZ,
-                chunk_size=DEFAULT_CHUNK_SIZE,
-                channel_names=CHANNEL_NAMES,
-                display_name=f"{DEFAULT_DISPLAY_NAME} Raw ADC",
-                metadata={
-                    "unit": "count",
-                    "board": BOARD_NAME,
-                    "pin": ADC_PIN,
-                    "adc": ADC_NAME,
-                    "atten_db": ATTEN_DB,
-                    "baudrate": DEFAULT_BAUDRATE,
-                    "source": RAW_SOURCE,
-                },
-            ),
             StreamDescriptor(
                 device_id=self.device_id,
                 modality=UV_MODALITY,
@@ -138,7 +117,6 @@ class FlexibleMechanicalSensorDriver(Driver):
 
         self._port = port
         self._banner = banner
-        self._raw_buffer.clear()
         self._uv_buffer.clear()
         self._seq = 0
 
@@ -146,7 +124,6 @@ class FlexibleMechanicalSensorDriver(Driver):
         self.stop_streaming()
         self._port = None
         self._banner = None
-        self._raw_buffer.clear()
         self._uv_buffer.clear()
         self._seq = 0
 
@@ -156,7 +133,6 @@ class FlexibleMechanicalSensorDriver(Driver):
         if self._reader_thread is not None and self._reader_thread.is_alive():
             return
 
-        self._raw_buffer.clear()
         self._uv_buffer.clear()
         self._seq = 0
         self._stop_event.clear()
@@ -187,7 +163,6 @@ class FlexibleMechanicalSensorDriver(Driver):
 
         if self._reader_thread is reader_thread:
             self._reader_thread = None
-        self._raw_buffer.clear()
         self._uv_buffer.clear()
 
     def _candidate_ports(self, ports: list[Any]) -> list[Any]:
@@ -352,36 +327,20 @@ class FlexibleMechanicalSensorDriver(Driver):
             self._reader_thread = None
 
     def _push_sample(self, sample: DataSample) -> None:
-        self._raw_buffer.append(sample.raw_u16)
         self._uv_buffer.append(sample.value_uv)
-        if len(self._raw_buffer) < DEFAULT_CHUNK_SIZE:
+        if len(self._uv_buffer) < DEFAULT_CHUNK_SIZE:
             return
 
-        raw_chunk = np.ascontiguousarray(
-            np.asarray(self._raw_buffer[:DEFAULT_CHUNK_SIZE], dtype=np.float32).reshape(
-                1, DEFAULT_CHUNK_SIZE
-            ),
-            dtype=np.float32,
-        )
         uv_chunk = np.ascontiguousarray(
             np.asarray(self._uv_buffer[:DEFAULT_CHUNK_SIZE], dtype=np.float32).reshape(
                 1, DEFAULT_CHUNK_SIZE
             ),
             dtype=np.float32,
         )
-        del self._raw_buffer[:DEFAULT_CHUNK_SIZE]
         del self._uv_buffer[:DEFAULT_CHUNK_SIZE]
 
         timestamp_ns = time.time_ns()
         seq = self._seq
-        raw_frame = FrameEnvelope(
-            device_id=self.device_id,
-            modality=RAW_MODALITY,
-            timestamp_ns=timestamp_ns,
-            data=raw_chunk,
-            seq=seq,
-            extra={"unit": "count", "ticks_us_end": sample.ticks_us},
-        )
         uv_frame = FrameEnvelope(
             device_id=self.device_id,
             modality=UV_MODALITY,
@@ -390,9 +349,7 @@ class FlexibleMechanicalSensorDriver(Driver):
             seq=seq,
             extra={"unit": UNIT, "ticks_us_end": sample.ticks_us},
         )
-        raw_emitted = self._emit_frame(raw_frame)
-        uv_emitted = self._emit_frame(uv_frame)
-        if raw_emitted and uv_emitted:
+        if self._emit_frame(uv_frame):
             self._seq += 1
 
     def _report_connection_lost(
