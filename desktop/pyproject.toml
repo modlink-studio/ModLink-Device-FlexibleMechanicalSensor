@@ -9,7 +9,7 @@ description = "柔性力学传感器的 ModLink Studio 驱动插件"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "modlink-studio==0.2.0",
+    "modlink-studio==0.3.0",
     "numpy>=2.3.3",
     "pyserial>=3.5",
 ]

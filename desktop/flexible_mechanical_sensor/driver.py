@@ -27,7 +27,7 @@ from .protocol import (
 
 DEFAULT_DEVICE_ID = "flexible_mechanical_sensor.01"
 DEFAULT_DISPLAY_NAME = "柔性力学传感器 (ESP32-S3)"
-UV_MODALITY = "adc_uv"
+UV_STREAM_KEY = "adc_uv"
 DEFAULT_BAUDRATE = 115200
 DEFAULT_CHUNK_SIZE = 10
 SERIAL_READ_TIMEOUT_S = 0.2
@@ -75,7 +75,7 @@ class FlexibleMechanicalSensorDriver(Driver):
         return [
             StreamDescriptor(
                 device_id=self.device_id,
-                modality=UV_MODALITY,
+                stream_key=UV_STREAM_KEY,
                 payload_type="signal",
                 nominal_sample_rate_hz=SAMPLE_RATE_HZ,
                 chunk_size=DEFAULT_CHUNK_SIZE,
@@ -343,11 +343,10 @@ class FlexibleMechanicalSensorDriver(Driver):
         seq = self._seq
         uv_frame = FrameEnvelope(
             device_id=self.device_id,
-            modality=UV_MODALITY,
+            stream_key=UV_STREAM_KEY,
             timestamp_ns=timestamp_ns,
             data=uv_chunk,
             seq=seq,
-            extra={"unit": UNIT, "ticks_us_end": sample.ticks_us},
         )
         if self._emit_frame(uv_frame):
             self._seq += 1
