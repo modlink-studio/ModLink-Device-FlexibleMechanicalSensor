@@ -107,7 +107,19 @@ def test_search_skips_bluetooth_virtual_ports() -> None:
     assert results[0].extra["port"] == "COM14"
 
 
-def test_push_sample_emits_chunked_uv_frame_only() -> None:
+def test_descriptors_expose_uv_and_resistance_streams() -> None:
+    driver = FlexibleMechanicalSensorDriver()
+
+    descriptors = driver.descriptors()
+
+    assert [descriptor.stream_key for descriptor in descriptors] == [
+        "adc_uv",
+        "sensor_resistance_kohm",
+    ]
+    assert [descriptor.metadata["unit"] for descriptor in descriptors] == ["uV", "kOhm"]
+
+
+def test_push_sample_emits_chunked_uv_and_resistance_frames() -> None:
     driver = FlexibleMechanicalSensorDriver()
     frames, _ = bind_driver(driver)
 
@@ -117,18 +129,28 @@ def test_push_sample_emits_chunked_uv_frame_only() -> None:
                 DataSample(
                     ticks_us=index,
                     raw_u16=1000 + index,
-                    value_uv=2000 + index,
+                    value_uv=1_650_000,
                 )
             )
 
-    assert len(frames) == 1
+    assert len(frames) == 2
     uv_frame = frames[0]
     assert uv_frame.timestamp_ns == 123456789
     assert uv_frame.stream_id == "flexible_mechanical_sensor.01:adc_uv"
     assert uv_frame.data.shape == (1, 10)
     assert str(uv_frame.data.dtype) == "float32"
-    assert uv_frame.data.tolist()[0] == [float(2000 + index) for index in range(10)]
+    assert uv_frame.data.tolist()[0] == [1_650_000.0] * 10
     assert uv_frame.seq == 0
+
+    resistance_frame = frames[1]
+    assert resistance_frame.timestamp_ns == 123456789
+    assert resistance_frame.stream_id == (
+        "flexible_mechanical_sensor.01:sensor_resistance_kohm"
+    )
+    assert resistance_frame.data.shape == (1, 10)
+    assert str(resistance_frame.data.dtype) == "float32"
+    assert resistance_frame.data.tolist()[0] == [680.0] * 10
+    assert resistance_frame.seq == 0
 
 
 def test_reader_loop_reports_timeout() -> None:

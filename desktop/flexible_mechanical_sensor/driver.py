@@ -13,9 +13,11 @@ from modlink_sdk import Driver, FrameEnvelope, SearchResult, StreamDescriptor
 from .protocol import (
     ADC_NAME,
     ADC_PIN,
+    ADC_REFERENCE_VOLTAGE_V,
     ATTEN_DB,
     BANNER_LINE,
     BOARD_NAME,
+    DIVIDER_FIXED_RESISTANCE_KOHM,
     SAMPLE_RATE_HZ,
     UNIT,
     BannerInfo,
@@ -23,11 +25,14 @@ from .protocol import (
     decode_serial_line,
     parse_banner_line,
     parse_data_line,
+    value_uv_to_resistance_kohm,
 )
 
 DEFAULT_DEVICE_ID = "flexible_mechanical_sensor.01"
 DEFAULT_DISPLAY_NAME = "柔性力学传感器 (ESP32-S3)"
 UV_STREAM_KEY = "adc_uv"
+RESISTANCE_STREAM_KEY = "sensor_resistance_kohm"
+RESISTANCE_UNIT = "kOhm"
 DEFAULT_BAUDRATE = 115200
 DEFAULT_CHUNK_SIZE = 10
 SERIAL_READ_TIMEOUT_S = 0.2
@@ -35,6 +40,7 @@ BANNER_TIMEOUT_S = 2.0
 DATA_TIMEOUT_S = 2.0
 THREAD_JOIN_TIMEOUT_S = 3.0
 CHANNEL_NAMES = ("adc1_ch3",)
+RESISTANCE_CHANNEL_NAMES = ("sensor_resistance",)
 _CANDIDATE_TOKENS = (
     "espressif",
     "cp210",
@@ -83,6 +89,26 @@ class FlexibleMechanicalSensorDriver(Driver):
                 display_name=f"{DEFAULT_DISPLAY_NAME} Microvolts",
                 metadata={
                     "unit": UNIT,
+                    "board": BOARD_NAME,
+                    "pin": ADC_PIN,
+                    "adc": ADC_NAME,
+                    "atten_db": ATTEN_DB,
+                    "baudrate": DEFAULT_BAUDRATE,
+                },
+            ),
+            StreamDescriptor(
+                device_id=self.device_id,
+                stream_key=RESISTANCE_STREAM_KEY,
+                payload_type="signal",
+                nominal_sample_rate_hz=SAMPLE_RATE_HZ,
+                chunk_size=DEFAULT_CHUNK_SIZE,
+                channel_names=RESISTANCE_CHANNEL_NAMES,
+                display_name=f"{DEFAULT_DISPLAY_NAME} Resistance",
+                metadata={
+                    "unit": RESISTANCE_UNIT,
+                    "source_unit": UNIT,
+                    "divider_fixed_resistance_kohm": DIVIDER_FIXED_RESISTANCE_KOHM,
+                    "divider_reference_voltage_v": ADC_REFERENCE_VOLTAGE_V,
                     "board": BOARD_NAME,
                     "pin": ADC_PIN,
                     "adc": ADC_NAME,
@@ -337,6 +363,16 @@ class FlexibleMechanicalSensorDriver(Driver):
             ),
             dtype=np.float32,
         )
+        resistance_chunk = np.ascontiguousarray(
+            np.asarray(
+                [
+                    value_uv_to_resistance_kohm(value_uv)
+                    for value_uv in self._uv_buffer[:DEFAULT_CHUNK_SIZE]
+                ],
+                dtype=np.float32,
+            ).reshape(1, DEFAULT_CHUNK_SIZE),
+            dtype=np.float32,
+        )
         del self._uv_buffer[:DEFAULT_CHUNK_SIZE]
 
         timestamp_ns = time.time_ns()
@@ -348,7 +384,16 @@ class FlexibleMechanicalSensorDriver(Driver):
             data=uv_chunk,
             seq=seq,
         )
-        if self._emit_frame(uv_frame):
+        resistance_frame = FrameEnvelope(
+            device_id=self.device_id,
+            stream_key=RESISTANCE_STREAM_KEY,
+            timestamp_ns=timestamp_ns,
+            data=resistance_chunk,
+            seq=seq,
+        )
+        uv_emitted = self._emit_frame(uv_frame)
+        resistance_emitted = self._emit_frame(resistance_frame)
+        if uv_emitted or resistance_emitted:
             self._seq += 1
 
     def _report_connection_lost(

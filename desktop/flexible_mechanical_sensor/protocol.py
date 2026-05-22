@@ -12,6 +12,8 @@ ADC_NAME = "adc1_ch3"
 ATTEN_DB = 11
 RAW_SOURCE = "read_u16"
 UNIT = "uV"
+ADC_REFERENCE_VOLTAGE_V = 3.2
+DIVIDER_FIXED_RESISTANCE_KOHM = 680.0
 BANNER_LINE = (
     f"MLINK,device={DEVICE_NAME},proto={PROTOCOL_VERSION},board={BOARD_NAME},"
     f"rate_hz={int(SAMPLE_RATE_HZ)},pin={ADC_PIN},adc={ADC_NAME},"
@@ -120,3 +122,15 @@ def parse_data_line(line: str | None) -> DataSample | None:
     if ticks_us < 0 or raw_u16 < 0 or raw_u16 > 65535 or value_uv < 0:
         return None
     return DataSample(ticks_us=ticks_us, raw_u16=raw_u16, value_uv=value_uv)
+
+
+def value_uv_to_resistance_kohm(value_uv: int) -> float:
+    if value_uv >= int(ADC_REFERENCE_VOLTAGE_V * 1_000_000):
+        return math.inf
+
+    voltage_v = value_uv / 1_000_000.0
+    return (
+        DIVIDER_FIXED_RESISTANCE_KOHM
+        * voltage_v
+        / (ADC_REFERENCE_VOLTAGE_V - voltage_v)
+    )

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import math
+
 from flexible_mechanical_sensor.protocol import (
     BANNER_LINE,
     decode_serial_line,
     parse_banner_line,
     parse_data_line,
+    value_uv_to_resistance_kohm,
 )
 
 
@@ -49,3 +52,9 @@ def test_parse_data_line_rejects_bad_records() -> None:
     assert parse_data_line("DATA,1,1,-2") is None
     assert parse_data_line("DATA,1,70000,2") is None
     assert parse_data_line("NOPE,1,2,3") is None
+
+
+def test_value_uv_to_resistance_kohm_uses_divider_formula() -> None:
+    assert value_uv_to_resistance_kohm(0) == 0.0
+    assert value_uv_to_resistance_kohm(1_650_000) == 680.0
+    assert math.isinf(value_uv_to_resistance_kohm(3_300_000))

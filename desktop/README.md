@@ -9,8 +9,15 @@
 - 探测符合协议的 USB 串口设备
 - 读取板端 `MLINK` 协议数据
 - 校验 banner
-- 将样本转换成 ModLink 可识别的一条 `signal` 流：
+- 将样本转换成 ModLink 可识别的两条 `signal` 流：
   - `adc_uv`
+  - `sensor_resistance_kohm`
+
+板端串口仍输出微伏值，桌面端按 `680k` 固定电阻接 `3.3V`、传感器电阻接地的分压关系换算电阻：
+
+```text
+R_sensor_kOhm = 680.0 * (uv / 1_000_000) / (3.3 - uv / 1_000_000)
+```
 
 ## 环境管理
 

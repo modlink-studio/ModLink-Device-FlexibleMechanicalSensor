@@ -7,7 +7,7 @@
 - 板端：`ESP32-S3-N16R8 + MicroPython`
 - 传输：USB 串口
 - 桌面端：ModLink driver 插件
-- 输出数据：`raw ADC` 与 `uV` 两条信号流
+- 输出数据：板端串口保留 `raw ADC` 与 `uV`，桌面端暴露 `uV` 与 `kOhm` 两条信号流
 
 ## 项目状态
 
@@ -35,8 +35,8 @@
   - `uv`
 - 桌面端通过 USB 串口自动探测设备
 - ModLink 中暴露两条 `signal` 流：
-  - `adc_raw`
   - `adc_uv`
+  - `sensor_resistance_kohm`
 - 数据按固定 `chunk_size = 10` 打包发送给宿主
 
 ## 仓库结构
@@ -138,18 +138,26 @@ DATA,<ticks_us>,<raw_u16>,<uv>
 
 - 忽略启动噪声和坏格式行
 - 先等待 `MLINK` banner
-- 再把样本拆成两条并行 `signal` 流
+- 再把板端 `uv` 样本转换成两条并行 `signal` 流
 
 两条流的定义如下：
 
-- `adc_raw`
-  - 含义：ADC 原始值
-  - 单位：`count`
-  - shape：`[1, 10]`
 - `adc_uv`
   - 含义：微伏值
   - 单位：`uV`
   - shape：`[1, 10]`
+- `sensor_resistance_kohm`
+  - 含义：传感器电阻
+  - 单位：`kOhm`
+  - shape：`[1, 10]`
+
+电阻换算基于分压接法：`680k` 固定电阻接 `3.3V`，传感器电阻接地，ADC 采中点电压。桌面端使用：
+
+```text
+R_sensor_kOhm = 680.0 * (uv / 1_000_000) / (3.3 - uv / 1_000_000)
+```
+
+当电压达到或超过 `3.3V` 时，电阻流输出 `inf`，表示分母趋近 0 的饱和/开路状态。
 
 ## 开发与测试
 
@@ -165,7 +173,7 @@ uv run pytest
 - 串口协议解析
 - banner 校验
 - 串口设备探测
-- raw / uv 双流发帧
+- uv / resistance 双流发帧
 - 超时与串口异常上报
 
 ## 子目录说明
